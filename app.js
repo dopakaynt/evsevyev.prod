@@ -687,12 +687,18 @@ function initRealisticCosmos() {
   camera.position.set(0, 0, 22);
 
   // High-performance WebGL Renderer
-  const renderer = new THREE.WebGLRenderer({
-    canvas: canvas,
-    alpha: true,
-    antialias: true,
-    powerPreference: 'high-performance'
-  });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas: canvas,
+      alpha: true,
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+  } catch {
+    // The CSS background still works when the device cannot allocate WebGL.
+    return;
+  }
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
@@ -1102,10 +1108,11 @@ function initPortfolioPower() {
   const mascot = shade?.querySelector('.portfolio-power-mascot');
   if (!hardware || !mascot) return;
   const touchLayout = window.matchMedia('(max-width: 768px), (pointer: coarse)');
-  const lighting = createPortfolioLighting(shade, touchLayout);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let lighting;
   let previousTap = -Infinity;
   let timer;
+  let deadline = 0;
   let enterFromLeft;
   button.hidden = false;
 
@@ -1128,17 +1135,22 @@ function initPortfolioPower() {
 
   function reset() {
     window.clearTimeout(timer);
-    lighting?.stop();
     delete shade.dataset.power;
     shade.removeAttribute('data-angry');
+    shade.removeAttribute('data-lighting');
     button.removeAttribute('data-off');
     button.removeAttribute('data-tugging');
-    button.removeAttribute('aria-disabled');
+    lighting?.stop();
   }
 
   function restorePower() {
     if (shade.dataset.power !== 'search') return;
+    if (performance.now() >= deadline) {
+      reset();
+      return;
+    }
     window.clearTimeout(timer);
+    deadline = performance.now() + 950;
     timer = window.setTimeout(reset, reduceMotion.matches ? 710 : 790);
     lighting?.stop();
     button.removeAttribute('data-off');
@@ -1147,25 +1159,36 @@ function initPortfolioPower() {
   }
 
   button.addEventListener('click', () => {
-    if (shade.dataset.power) return;
     const now = performance.now();
+    if (shade.dataset.power) {
+      if (now < deadline) return;
+      reset();
+      // Let CSS discard the expired animation before reusing the search state.
+      void shade.offsetWidth;
+    }
     const angry = now - previousTap <= 30000;
     previousTap = angry ? -Infinity : now;
-    enterFromLeft = window.innerWidth <= 650;
+    enterFromLeft = touchLayout.matches;
+    deadline = now + 2350;
     timer = window.setTimeout(restorePower, reduceMotion.matches ? 1920 : 2090);
     shade.dataset.power = 'search';
     shade.toggleAttribute('data-angry', angry);
     alignMascot();
     button.setAttribute('data-off', '');
     button.toggleAttribute('data-tugging', angry);
-    button.setAttribute('aria-disabled', 'true');
-    lighting?.start();
+    if (!touchLayout.matches && !reduceMotion.matches) {
+      lighting ??= createPortfolioLighting(shade);
+      lighting?.start();
+    }
   });
 
   mascot.addEventListener('animationend', event => {
     if (event.target !== mascot) return;
     if (event.animationName === 'portfolio-power-approach' || event.animationName === 'portfolio-power-angry') restorePower();
     if (event.animationName === 'portfolio-power-scamper') reset();
+  });
+  shade.addEventListener('animationend', event => {
+    if (event.target === shade && event.animationName.startsWith('portfolio-power-expire-')) reset();
   });
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && shade.dataset.power) reset();
@@ -1175,13 +1198,14 @@ function initPortfolioPower() {
     lighting?.resize();
   }, { passive: true });
   window.addEventListener('scroll', alignMascot, { passive: true });
+  touchLayout.addEventListener('change', reset);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && shade.dataset.power) reset();
   });
   window.addEventListener('pagehide', reset);
 }
 
-function createPortfolioLighting(shade, touchLayout) {
+function createPortfolioLighting(shade) {
   const canvas = shade.querySelector('.portfolio-power-light');
   const lens = shade.querySelector('.portfolio-power-lens');
   const ray = shade.querySelector('.portfolio-power-ray');
@@ -1195,14 +1219,12 @@ function createPortfolioLighting(shade, touchLayout) {
   if (!stamp) return null;
   let frame;
   let scale;
-  let lastPaint;
   let beamReady = false;
 
   function sizeCanvas() {
     const width = shade.clientWidth;
     const height = shade.clientHeight;
-    const resolution = touchLayout.matches ? .65 : 1.25;
-    const nextScale = Math.min(resolution, window.devicePixelRatio || 1, 1200 / width);
+    const nextScale = Math.min(1.25, window.devicePixelRatio || 1, 1200 / width);
     const pixelsWide = Math.max(1, Math.round(width * nextScale));
     const pixelsHigh = Math.max(1, Math.round(height * nextScale));
     if (canvas.width === pixelsWide && canvas.height === pixelsHigh && scale === nextScale) return;
@@ -1245,13 +1267,9 @@ function createPortfolioLighting(shade, touchLayout) {
     shade.removeAttribute('data-lighting');
   }
 
-  function paint(now) {
-    // The soft beam does not need a full-canvas repaint on every display frame.
+  function paint() {
     try {
-      if (!touchLayout.matches || now - lastPaint >= 32) {
-        draw();
-        lastPaint = now;
-      }
+      draw();
       frame = window.requestAnimationFrame(paint);
     } catch {
       useFallback();
@@ -1291,7 +1309,6 @@ function createPortfolioLighting(shade, touchLayout) {
       sizeCanvas();
       draw();
       shade.setAttribute('data-lighting', '');
-      lastPaint = performance.now();
       frame = window.requestAnimationFrame(paint);
     } catch {
       useFallback();
