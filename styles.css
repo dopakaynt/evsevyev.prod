@@ -2953,6 +2953,22 @@ body {
 .portfolio-blackout[data-power='search'][data-angry] .portfolio-power-torch { animation-name: portfolio-power-angry-scan; }
 .portfolio-blackout[data-power='search'][data-angry] .plush-eye { animation: none; }
 
+/* Keep the touch effect in the portfolio header and off the fixed viewport layer. */
+.portfolio-blackout[data-local] {
+  position: absolute;
+  z-index: 2;
+  isolation: auto;
+  overflow: hidden;
+  --power-reach: -64px;
+}
+
+.portfolio-blackout[data-local] .portfolio-power-light { display: none; }
+.portfolio-blackout[data-local] .portfolio-power-matte::before { background: #070608e6; }
+.portfolio-blackout[data-local] .portfolio-power-mascot { width: 61px; margin-top: -26px; }
+.portfolio-blackout[data-local] .plush-sprite { filter: none; isolation: auto; }
+.portfolio-blackout[data-local] .plush-sprite::before,
+.portfolio-blackout[data-local] .plush-sprite::after { content: none; }
+
 @keyframes portfolio-power-approach {
   0%, 5% { opacity: 1; transform: translate3d(var(--power-entry-x),var(--power-entry-y),0) rotate(-10deg) scale(.91); }
   18% { opacity: 1; transform: translate3d(calc(var(--power-entry-x) * .73 + var(--power-reach) * .27),calc(var(--power-entry-y) * .73 - 5px),0) rotate(6deg) scale(1.03); }

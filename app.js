@@ -1106,24 +1106,27 @@ function initPortfolioPower() {
   const shade = document.getElementById('portfolioBlackout');
   const hardware = button?.querySelector('.portfolio-power-hardware');
   const mascot = shade?.querySelector('.portfolio-power-mascot');
-  if (!hardware || !mascot) return;
+  const stage = button?.closest('.section-header');
+  if (!hardware || !mascot || !stage) return;
+  const desktopStage = shade.parentElement;
   const touchLayout = window.matchMedia('(max-width: 768px), (pointer: coarse)');
+  const touchIPad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let lighting;
   let previousTap = -Infinity;
   let timer;
   let deadline = 0;
-  let enterFromLeft;
-  button.hidden = false;
 
   function alignMascot() {
     if (!shade.dataset.power) return;
     const rect = hardware.getBoundingClientRect();
-    const x = rect.left + rect.width * .5;
-    const y = rect.top + rect.height * .5;
-    const entryX = enterFromLeft ? -x - 88 : -Math.min(210, x - 80);
-    const entryY = enterFromLeft ? 0 : -y - 55;
-    const exit = document.documentElement.clientWidth - x + 82;
+    const local = shade.hasAttribute('data-local');
+    const bounds = local ? shade.getBoundingClientRect() : null;
+    const x = rect.left + rect.width * .5 - (bounds?.left ?? 0);
+    const y = rect.top + rect.height * .5 - (bounds?.top ?? 0);
+    const entryX = local ? -x - 78 : -Math.min(210, x - 80);
+    const entryY = local ? 0 : -y - 55;
+    const exit = (bounds?.width ?? document.documentElement.clientWidth) - x + 82;
     const aim = Math.atan2(-entryY, -entryX) * 180 / Math.PI;
     shade.style.setProperty('--power-x', `${x}px`);
     shade.style.setProperty('--power-y', `${y}px`);
@@ -1141,6 +1144,14 @@ function initPortfolioPower() {
     button.removeAttribute('data-off');
     button.removeAttribute('data-tugging');
     lighting?.stop();
+  }
+
+  function syncStage() {
+    reset();
+    const local = touchLayout.matches || touchIPad;
+    shade.toggleAttribute('data-local', local);
+    if (local) stage.append(shade);
+    else desktopStage.prepend(shade);
   }
 
   function restorePower() {
@@ -1168,7 +1179,6 @@ function initPortfolioPower() {
     }
     const angry = now - previousTap <= 30000;
     previousTap = angry ? -Infinity : now;
-    enterFromLeft = touchLayout.matches;
     deadline = now + 2350;
     timer = window.setTimeout(restorePower, reduceMotion.matches ? 1920 : 2090);
     shade.dataset.power = 'search';
@@ -1176,7 +1186,7 @@ function initPortfolioPower() {
     alignMascot();
     button.setAttribute('data-off', '');
     button.toggleAttribute('data-tugging', angry);
-    if (!touchLayout.matches && !reduceMotion.matches) {
+    if (!shade.hasAttribute('data-local') && !reduceMotion.matches) {
       lighting ??= createPortfolioLighting(shade);
       lighting?.start();
     }
@@ -1197,12 +1207,16 @@ function initPortfolioPower() {
     alignMascot();
     lighting?.resize();
   }, { passive: true });
-  window.addEventListener('scroll', alignMascot, { passive: true });
-  touchLayout.addEventListener('change', reset);
+  window.addEventListener('scroll', () => {
+    if (!shade.hasAttribute('data-local')) alignMascot();
+  }, { passive: true });
+  touchLayout.addEventListener('change', syncStage);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && shade.dataset.power) reset();
   });
   window.addEventListener('pagehide', reset);
+  syncStage();
+  button.hidden = false;
 }
 
 function createPortfolioLighting(shade) {
