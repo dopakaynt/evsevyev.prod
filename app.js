@@ -807,9 +807,12 @@ function initRealisticCosmos() {
 
   // Render Loop
   const clock = new THREE.Clock();
+  const portfolioShade = document.getElementById('portfolioBlackout');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function render() {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const mobileBlackout = portfolioShade?.dataset.power === 'search' && portfolioShade.hasAttribute('data-touch');
+    if (reducedMotion.matches || mobileBlackout) {
       requestAnimationFrame(render);
       return;
     }
@@ -1106,9 +1109,7 @@ function initPortfolioPower() {
   const shade = document.getElementById('portfolioBlackout');
   const hardware = button?.querySelector('.portfolio-power-hardware');
   const mascot = shade?.querySelector('.portfolio-power-mascot');
-  const stage = button?.closest('.section-header');
-  if (!hardware || !mascot || !stage) return;
-  const desktopStage = shade.parentElement;
+  if (!hardware || !mascot) return;
   const touchLayout = window.matchMedia('(max-width: 768px), (pointer: coarse)');
   const touchIPad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -1118,15 +1119,13 @@ function initPortfolioPower() {
   let deadline = 0;
 
   function alignMascot() {
-    if (!shade.dataset.power) return;
     const rect = hardware.getBoundingClientRect();
-    const local = shade.hasAttribute('data-local');
-    const bounds = local ? shade.getBoundingClientRect() : null;
-    const x = rect.left + rect.width * .5 - (bounds?.left ?? 0);
-    const y = rect.top + rect.height * .5 - (bounds?.top ?? 0);
-    const entryX = local ? -x - 78 : -Math.min(210, x - 80);
-    const entryY = local ? 0 : -y - 55;
-    const exit = (bounds?.width ?? document.documentElement.clientWidth) - x + 82;
+    const touch = shade.hasAttribute('data-touch');
+    const x = rect.left + rect.width * .5;
+    const y = rect.top + rect.height * .5;
+    const entryX = touch ? -x - 78 : -Math.min(210, x - 80);
+    const entryY = touch ? 0 : -y - 55;
+    const exit = document.documentElement.clientWidth - x + 82;
     const aim = Math.atan2(-entryY, -entryX) * 180 / Math.PI;
     shade.style.setProperty('--power-x', `${x}px`);
     shade.style.setProperty('--power-y', `${y}px`);
@@ -1146,12 +1145,9 @@ function initPortfolioPower() {
     lighting?.stop();
   }
 
-  function syncStage() {
+  function syncTouchLayout() {
     reset();
-    const local = touchLayout.matches || touchIPad;
-    shade.toggleAttribute('data-local', local);
-    if (local) stage.append(shade);
-    else desktopStage.prepend(shade);
+    shade.toggleAttribute('data-touch', touchLayout.matches || touchIPad);
   }
 
   function restorePower() {
@@ -1181,12 +1177,12 @@ function initPortfolioPower() {
     previousTap = angry ? -Infinity : now;
     deadline = now + 2350;
     timer = window.setTimeout(restorePower, reduceMotion.matches ? 1920 : 2090);
+    alignMascot();
     shade.dataset.power = 'search';
     shade.toggleAttribute('data-angry', angry);
-    alignMascot();
     button.setAttribute('data-off', '');
     button.toggleAttribute('data-tugging', angry);
-    if (!shade.hasAttribute('data-local') && !reduceMotion.matches) {
+    if (!shade.hasAttribute('data-touch') && !reduceMotion.matches) {
       lighting ??= createPortfolioLighting(shade);
       lighting?.start();
     }
@@ -1204,18 +1200,19 @@ function initPortfolioPower() {
     if (event.key === 'Escape' && shade.dataset.power) reset();
   });
   window.addEventListener('resize', () => {
+    if (!shade.dataset.power) return;
     alignMascot();
     lighting?.resize();
   }, { passive: true });
   window.addEventListener('scroll', () => {
-    if (!shade.hasAttribute('data-local')) alignMascot();
+    if (shade.dataset.power) alignMascot();
   }, { passive: true });
-  touchLayout.addEventListener('change', syncStage);
+  touchLayout.addEventListener('change', syncTouchLayout);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && shade.dataset.power) reset();
   });
   window.addEventListener('pagehide', reset);
-  syncStage();
+  syncTouchLayout();
   button.hidden = false;
 }
 

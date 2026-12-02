@@ -2953,21 +2953,46 @@ body {
 .portfolio-blackout[data-power='search'][data-angry] .portfolio-power-torch { animation-name: portfolio-power-angry-scan; }
 .portfolio-blackout[data-power='search'][data-angry] .plush-eye { animation: none; }
 
-/* Keep the touch effect in the portfolio header and off the fixed viewport layer. */
-.portfolio-blackout[data-local] {
-  position: absolute;
-  z-index: 2;
+/* Touch uses an opaque light switch instead of compositing a translucent animated matte. */
+.portfolio-blackout[data-touch] {
   isolation: auto;
-  overflow: hidden;
+  overflow: visible;
   --power-reach: -64px;
 }
 
-.portfolio-blackout[data-local] .portfolio-power-light { display: none; }
-.portfolio-blackout[data-local] .portfolio-power-matte::before { background: #070608e6; }
-.portfolio-blackout[data-local] .portfolio-power-mascot { width: 61px; margin-top: -26px; }
-.portfolio-blackout[data-local] .plush-sprite { filter: none; isolation: auto; }
-.portfolio-blackout[data-local] .plush-sprite::before,
-.portfolio-blackout[data-local] .plush-sprite::after { content: none; }
+.portfolio-blackout[data-touch][data-power] { animation: none; visibility: visible; }
+.portfolio-blackout[data-touch] .portfolio-power-light { display: none; }
+.portfolio-blackout[data-touch] .portfolio-power-matte { opacity: 1; visibility: hidden; transition: none; }
+.portfolio-blackout[data-touch]:not([data-lighting])[data-power] .portfolio-power-matte::before {
+  background: #08070a;
+  animation: none;
+}
+.portfolio-blackout[data-touch][data-power='search'] .portfolio-power-matte {
+  animation: portfolio-power-expire-search 2350ms step-end both;
+}
+
+.portfolio-blackout[data-touch] .portfolio-power-mascot { width: 61px; margin-top: -26px; }
+.portfolio-blackout[data-touch] .plush-sprite { filter: none; isolation: auto; }
+.portfolio-blackout[data-touch] .plush-sprite::before,
+.portfolio-blackout[data-touch] .plush-sprite::after { content: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .portfolio-blackout[data-touch][data-power='search'] .portfolio-power-mascot {
+    animation: portfolio-power-approach 1920ms linear both, portfolio-power-expire-search 2350ms step-end both;
+  }
+  .portfolio-blackout[data-touch][data-power='search'][data-angry] .portfolio-power-mascot {
+    animation-name: portfolio-power-angry, portfolio-power-expire-search;
+  }
+  .portfolio-blackout[data-touch][data-power='search'][data-angry] .portfolio-power-matte {
+    animation-name: portfolio-power-touch-circuit;
+  }
+}
+
+/* Match the lever's 1920ms keyframes on the matte's 2350ms safety timeline. */
+@keyframes portfolio-power-touch-circuit {
+  0%, 57.2%, 73.55% { visibility: visible; }
+  49.85%, 66.18%, 100% { visibility: hidden; }
+}
 
 @keyframes portfolio-power-approach {
   0%, 5% { opacity: 1; transform: translate3d(var(--power-entry-x),var(--power-entry-y),0) rotate(-10deg) scale(.91); }
