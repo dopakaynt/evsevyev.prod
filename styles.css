@@ -2953,25 +2953,28 @@ body {
 .portfolio-blackout[data-power='search'][data-angry] .portfolio-power-torch { animation-name: portfolio-power-angry-scan; }
 .portfolio-blackout[data-power='search'][data-angry] .plush-eye { animation: none; }
 
-/* Touch uses an opaque light switch instead of compositing a translucent animated matte. */
+/* On touch the document background is the dark frame. Only the actor has a fixed box. */
 .portfolio-blackout[data-touch] {
+  position: static;
+  z-index: auto;
+  inset: auto;
   isolation: auto;
   overflow: visible;
   --power-reach: -64px;
 }
 
 .portfolio-blackout[data-touch][data-power] { animation: none; visibility: visible; }
-.portfolio-blackout[data-touch] .portfolio-power-light { display: none; }
-.portfolio-blackout[data-touch] .portfolio-power-matte { opacity: 1; visibility: hidden; transition: none; }
-.portfolio-blackout[data-touch]:not([data-lighting])[data-power] .portfolio-power-matte::before {
-  background: #08070a;
-  animation: none;
-}
-.portfolio-blackout[data-touch][data-power='search'] .portfolio-power-matte {
-  animation: portfolio-power-expire-search 2350ms step-end both;
+.portfolio-blackout[data-touch] .portfolio-power-matte { display: none; }
+.portfolio-blackout[data-touch] .portfolio-power-mascot {
+  position: fixed;
+  z-index: 1200;
+  width: 61px;
+  margin-top: -26px;
 }
 
-.portfolio-blackout[data-touch] .portfolio-power-mascot { width: 61px; margin-top: -26px; }
+html[data-portfolio-dark] { background-color: #08070a; }
+html[data-portfolio-dark] body { visibility: hidden; }
+
 .portfolio-blackout[data-touch] .plush-sprite { filter: none; isolation: auto; }
 .portfolio-blackout[data-touch] .plush-sprite::before,
 .portfolio-blackout[data-touch] .plush-sprite::after { content: none; }
@@ -2983,15 +2986,6 @@ body {
   .portfolio-blackout[data-touch][data-power='search'][data-angry] .portfolio-power-mascot {
     animation-name: portfolio-power-angry, portfolio-power-expire-search;
   }
-  .portfolio-blackout[data-touch][data-power='search'][data-angry] .portfolio-power-matte {
-    animation-name: portfolio-power-touch-circuit;
-  }
-}
-
-/* Match the lever's 1920ms keyframes on the matte's 2350ms safety timeline. */
-@keyframes portfolio-power-touch-circuit {
-  0%, 57.2%, 73.55% { visibility: visible; }
-  49.85%, 66.18%, 100% { visibility: hidden; }
 }
 
 @keyframes portfolio-power-approach {

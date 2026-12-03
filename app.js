@@ -1113,9 +1113,11 @@ function initPortfolioPower() {
   const touchLayout = window.matchMedia('(max-width: 768px), (pointer: coarse)');
   const touchIPad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const page = document.documentElement;
   let lighting;
   let previousTap = -Infinity;
   let timer;
+  let touchTimer;
   let deadline = 0;
 
   function alignMascot() {
@@ -1137,6 +1139,8 @@ function initPortfolioPower() {
 
   function reset() {
     window.clearTimeout(timer);
+    window.clearInterval(touchTimer);
+    delete page.dataset.portfolioDark;
     delete shade.dataset.power;
     shade.removeAttribute('data-angry');
     shade.removeAttribute('data-lighting');
@@ -1159,10 +1163,32 @@ function initPortfolioPower() {
     window.clearTimeout(timer);
     deadline = performance.now() + 950;
     timer = window.setTimeout(reset, reduceMotion.matches ? 710 : 790);
+    delete page.dataset.portfolioDark;
     lighting?.stop();
     button.removeAttribute('data-off');
     button.removeAttribute('data-tugging');
     shade.dataset.power = 'restored';
+  }
+
+  function startTouchLights(started, angry) {
+    page.setAttribute('data-portfolio-dark', '');
+    // Keep the page's visibility independent of Safari's animation timeline.
+    touchTimer = window.setInterval(() => {
+      const now = performance.now();
+      if (shade.dataset.power === 'restored') {
+        if (now >= deadline) reset();
+        return;
+      }
+      const elapsed = now - started;
+      if (elapsed >= 1920) {
+        restorePower();
+        return;
+      }
+      if (angry) {
+        const lit = (elapsed >= 1171 && elapsed < 1344) || (elapsed >= 1555 && elapsed < 1728);
+        page.toggleAttribute('data-portfolio-dark', !lit);
+      }
+    }, 32);
   }
 
   button.addEventListener('click', () => {
@@ -1182,7 +1208,9 @@ function initPortfolioPower() {
     shade.toggleAttribute('data-angry', angry);
     button.setAttribute('data-off', '');
     button.toggleAttribute('data-tugging', angry);
-    if (!shade.hasAttribute('data-touch') && !reduceMotion.matches) {
+    if (shade.hasAttribute('data-touch')) {
+      startTouchLights(now, angry && !reduceMotion.matches);
+    } else if (!reduceMotion.matches) {
       lighting ??= createPortfolioLighting(shade);
       lighting?.start();
     }
@@ -1206,6 +1234,10 @@ function initPortfolioPower() {
   }, { passive: true });
   window.addEventListener('scroll', () => {
     if (shade.dataset.power) alignMascot();
+  }, { passive: true });
+  // A new gesture can return the lights without waiting for the actor.
+  window.addEventListener('touchstart', () => {
+    if (shade.hasAttribute('data-touch') && shade.dataset.power === 'search') reset();
   }, { passive: true });
   touchLayout.addEventListener('change', syncTouchLayout);
   document.addEventListener('visibilitychange', () => {
